@@ -83,6 +83,10 @@ export function installDeveloperOverlays({viewer, map, mini, ellipsoid, imageryR
   run(refreshObservations);
   run(refreshImagery);
   return {
+    nearbySources() {
+      return [...imagery.values()].sort((a,b)=>a.item.metresPerPixel-b.item.metresPerPixel)
+        .flatMap(({globe,item})=>globe.map((layer,i)=>({provider:layer.imageryProvider,bounds:item.bounds[i]})));
+    },
     qualityAt(point, flatView) {
       const [lon, lat] = point;
       for (const {globe, flat, item} of [...imagery.values()].reverse().sort((a,b)=>a.item.metresPerPixel-b.item.metresPerPixel)) {

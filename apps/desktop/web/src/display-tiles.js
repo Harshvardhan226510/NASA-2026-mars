@@ -40,8 +40,9 @@ function sourceTexture(dataset,tile,signal){
 }
 export async function prefetchDisplay(dataset,focus,signal,{preparedOnly=false}={}){
  const b=dataset.bounds;if(focus[0]<b[0]||focus[0]>b[2]||focus[1]<b[1]||focus[1]>b[3])return;
- const dx=(b[2]-b[0])*.04,dy=(b[3]-b[1])*.04;
- const tiles=planTiles(dataset,[focus[0]-dx,focus[1]-dy,focus[0]+dx,focus[1]+dy],1,focus,4).slice(0,2);
+ // Fill a wider local neighbourhood without pulling unrelated strips.
+ const dx=(b[2]-b[0])*.12,dy=(b[3]-b[1])*.12;
+ const tiles=planTiles(dataset,[focus[0]-dx,focus[1]-dy,focus[0]+dx,focus[1]+dy],1,focus,25);
  const manifest=preparedOnly?await displayIndex():null,masked=hasRecoverableNull(dataset);
  for(const id of ['overview',...tiles.map(tile=>tile.id)]){
   if(signal.aborted||textures.active>1||transfers.active>1)return;

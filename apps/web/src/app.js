@@ -5,6 +5,7 @@ import {protectTerrainPickBounds} from './terrain-mesh.js';
 import {declaredCampPoint,evaluatedCampPoint,sameCampPoint,setCampDestination} from './mission-camp.js';
 import {CampControls} from './camp-controls.js';
 import {PerimeterTool} from './perimeter-tool.js';
+import {NearbyImagery,compactMap,globeLevel} from './nearby-imagery.js';
 import {stableGlobeDetail,imageryReadyCallback,GLOBE_OVERVIEW,CtxDetailPrefetch,mapLoadingMessage} from './globe-loading.js';
 import {atlasDataDescription} from './atlas-context.js';
 import {overviewElevation} from './planet.js';
@@ -444,11 +445,25 @@ async function boot(){
  };
  for(const input of document.querySelectorAll('[name="map-appearance"]'))input.onchange=()=>{if(input.checked){try{localStorage.setItem(appearancePreference,input.value);}catch{}setAppearance(input.value);}};
  try{setAppearance(localStorage.getItem(appearancePreference));}catch{setAppearance('color');}
- const ctxPrefetch=new CtxDetailPrefetch(()=>current3DCameraFocus()?.point,prefetch=>updateMapLoading({prefetch}));
+ const compact=compactMap||graphics.mode!=='standard';
+ const globeBuffer=new NearbyImagery({compact}), flatBuffer=new NearbyImagery({compact,flat:true});
+ viewer.camera.moveStart.addEventListener(()=>globeBuffer.cancel());
+ map.on('movestart',()=>flatBuffer.cancel());
+ let prefetchFocus;
+ const ctxPrefetch=new CtxDetailPrefetch(()=>prefetchFocus?.point,prefetch=>updateMapLoading({prefetch}));
  altitude=new CameraAltitude(viewer,{view:()=>view,onUpdate:metres=>{
-  const provider=view==='2d'||moons?.exploring?null:appearanceMode==='color'?colorMap.detail:globeContext.at(-1);
-  ctxPrefetch.update(metres,provider);
-  if(view!=='3d')updateMapLoading();
+  const color=appearanceMode==='color';
+  const provider=color?colorMap.detail:globeContext.at(-1);
+  const sources=[...regionalImagery.nearbySources(),{provider,min:color?8:5}];
+  prefetchFocus=view!=='2d'&&!moons?.exploring&&metres<=200_000?current3DCameraFocus():null;
+  ctxPrefetch.update(metres,prefetchFocus?provider:null);
+  const level=globeLevel(prefetchFocus?.width,viewer.canvas.width,viewer.terrainProvider,viewer.scene.globe.maximumScreenSpaceError);
+  globeBuffer.update(prefetchFocus?.point,level,sources,view==='split');
+  if(view!=='3d'){
+   const {lng,lat}=map.getCenter();
+   flatBuffer.update([lng,lat],Math.round(map.getZoom()),sources,view==='split');
+   updateMapLoading();
+  }else flatBuffer.cancel();
  }});
  routePlanner=new RoutePlanner(viewer,map,mini,{surface:()=>surface,catalog:()=>catalog,dataset:()=>dataset,sites:()=>values?.sites,radio:()=>commsCoverage?.safetySnapshot(),view:()=>view,navigation,onOpen:()=>{missions?.open(false);appearance(false);measurement?.open(false);solarLighting?.open(false);dustPredictor?.open(false);seismology?.open(false);missionDeployer?.open(false);$('region-popup').hidden=true;if(layers&&!layers.state.routes)layers.set('routes',true);},onExample:()=>{const r=regions.find(r=>r.id==='JEZERO');if(r)return enter(r);}});
  const roverView=new RoverGroundView({

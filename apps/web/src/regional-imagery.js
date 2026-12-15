@@ -19,7 +19,7 @@ export class RegionalImagery{
     const result=new PlanetImageLayer({...display,url,pane:this.panes[i],tilePixels:256,minNativeZoom:source.min,maxNativeZoom:source.max,maxZoom:23,minZoom:source.min,noWrap:true,bounds:[[south,west],[north,east]],keepBuffer:1,zIndex:source.min,attribution:credit});
     result.on('tileload',onReady);return result;
    });
-   return {layer,globe,flat};
+   return {layer,globe,flat,source};
   });
   this.panes=maps.map((map,index)=>{const name=`marsTrek${index}`,pane=map.createPane(name);pane.style.zIndex='203';pane.style.pointerEvents='none';return name;});
   for(const mode of ['grayscale','color'])this.groups.set(mode,this.createGroup(mode));
@@ -30,6 +30,11 @@ export class RegionalImagery{
   for(const [key,group] of this.groups)if(key!==mode)for(const {layer,flat} of group){layer.show=false;flat.forEach(p=>p.remove());}
   if(mode)for(const {layer,flat} of this.groups.get(mode)){layer.show=true;flat.forEach((p,i)=>p.addTo(this.maps[i]));}
   this.viewer.scene.requestRender();
+ }
+ nearbySources(){
+  return (this.groups.get(this.mode)??[]).map(({source,globe})=>({
+   provider:globe,bounds:source.bounds,min:source.min
+  })).reverse();
  }
  qualityAt(point,mapIndex){return (this.groups.get(this.mode)??[]).map(p=>(mapIndex===undefined?p.globe:p.flat[mapIndex]).qualityAt(...point)).filter(Boolean).sort((a,b)=>a.metres-b.metres)[0];}
  setGrade(grade,filter){for(const {layer} of this.groups.get('color'))Object.assign(layer,grade);for(const [i,map] of this.maps.entries())map.getPane(this.panes[i]).style.filter=filter;}

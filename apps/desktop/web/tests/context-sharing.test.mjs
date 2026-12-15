@@ -1,3 +1,4 @@
+import {NearbyImagery} from '../src/nearby-imagery.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {contextImageKey,loadContextImage,cachedContextImage,croppedContextLevel,planetImageryProvider,contextTileQuality} from '../src/context-display.js';
@@ -55,4 +56,34 @@ test('coarse CTX bootstrap uses bundled photography, not serial remote ancestors
   globalThis.fetch=async url=>{urls.push(url);return new Response(new Uint8Array([1]));};globalThis.createImageBitmap=async()=>({width:2048,height:2048,close(){}});
   const image=await loadContextImage('/bootstrap-test?kind=imagery&z={z}&y={y}&x={x}',{x:8,y:4,z:4},{bootstrapOverview:true});assert.deepEqual(urls,['/globe-overview-0.jpg']);assert.equal(image.dataset.sourceLevel,'2');assert.equal(image.dataset.sourceState,'overview');const q=contextTileQuality(image,{x:8,y:4,z:4},[-85,40]);assert.equal(q.source,'CTX / Viking overview');assert.ok(q.metres>5200&&q.metres<5220);assert.equal(q.fallback,true);
  }finally{f.restore();}
+});
+
+test('a one-tile pan reuses decoded neighbours across the 3D and 2D consumers',async()=>{
+ const f=fixture();
+ const buffer=new NearbyImagery({delay:0,compact:true});
+ try{
+  const url='/shared-neighbourhood/{z}/{y}/{x}';
+  class Provider{maximumLevel=12;requestImage(){assert.fail('Unexpected cold request');}}
+  const provider=planetImageryProvider({UrlTemplateImageryProvider:Provider},{url},{sharedImages:true});
+  async function warm(point){
+   const complete=new Promise(resolve=>{
+    const read=provider.prefetch;
+    let remaining=49;
+    provider.prefetch=async(...args)=>{
+     await read(...args);
+     if(--remaining===0){provider.prefetch=read;resolve();}
+    };
+   });
+   buffer.update(point,12,[{provider}]);
+   await complete;
+  }
+  await warm([0,0]);
+  assert.deepEqual(f.counts(),{reads:49,decodes:49});
+  assert.equal(provider.qualityAt(0,0),null);
+  const t={x:4097,y:2048,z:12};
+  const flat=await loadContextImage(url,t);
+  assert.equal(await provider.requestImage(t.x,t.y,t.z),flat);
+  await warm([180/4096,0]);
+  assert.deepEqual(f.counts(),{reads:56,decodes:56});
+ }finally{buffer.cancel();f.restore();}
 });

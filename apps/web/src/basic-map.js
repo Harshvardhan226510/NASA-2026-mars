@@ -1,4 +1,6 @@
 import L from 'leaflet';
+import {NearbyImagery} from './nearby-imagery.js';
+import {loadContextImage,prefetchBusy} from './context-display.js';
 import {R} from './raster.js';
 import {BASE_URL,BASE_CREDIT,CTX_URL,CTX_CREDIT} from './planet.js';
 import {CTXLayer,GrayscaleBaseLayer} from './context-imagery.js';
@@ -18,6 +20,15 @@ export async function openBasicMap(){
  toolbar.querySelector('a').href=recoveryURL(location.href);document.getElementById('workspace').append(toolbar);
  const readout=document.createElement('section');readout.className='graphics-basic-readout';readout.setAttribute('aria-label','Basic map coordinates and imagery');readout.innerHTML='<span id="basic-centre"></span><span id="basic-cursor">Move over the map for coordinates</span><span id="basic-quality">Loading imagery…</span>';document.getElementById('workspace').append(readout);
  const layers=[new GrayscaleBaseLayer({url:BASE_URL,maxNativeZoom:0,maxZoom:23,noWrap:false,attribution:BASE_CREDIT,keepBuffer:0}),new GrayscaleBaseLayer({url:BASE_URL,maxNativeZoom:7,maxZoom:23,noWrap:false,attribution:BASE_CREDIT,keepBuffer:1}),new CTXLayer({url:CTX_URL,opticalGaps:{base:BASE_URL,primary:CTX_URL},maxNativeZoom:12,maxZoom:23,noWrap:false,attribution:CTX_CREDIT,keepBuffer:1})];
+ const buffer=new NearbyImagery({compact:true,flat:true});
+ const options=layers.at(-1).options;
+ const provider={maximumLevel:options.maxNativeZoom,prefetchBusy,
+  prefetch:(tile,signal)=>loadContextImage(CTX_URL,tile,options,signal)};
+ map.on('movestart unload',()=>buffer.cancel());
+ map.on('moveend',()=>{
+  const {lng,lat}=map.getCenter();
+  buffer.update([lng,lat],Math.round(map.getZoom()),[{provider,min:5}]);
+ });
  const update=()=>{const c=map.getCenter(),lon=((c.lng+180)%360+360)%360-180;document.getElementById('basic-centre').textContent='Centre · '+coordinateText([lon,c.lat]);const q=layers.map(l=>l.qualityAt(lon,c.lat)).filter(Boolean).sort((a,b)=>a.metres-b.metres)[0];document.getElementById('basic-quality').textContent=q?`Loaded ${q.source} · ≈${q.metres.toLocaleString(undefined,{maximumFractionDigits:1})} m / px`:'Loading imagery at the view centre…';};
  for(const layer of layers){layer.on('tileload',update);layer.addTo(map);}
  map.on('moveend zoomend',update);map.on('mousemove click',e=>{document.getElementById('basic-cursor').textContent='Cursor · '+coordinateText([e.latlng.lng,e.latlng.lat]);});

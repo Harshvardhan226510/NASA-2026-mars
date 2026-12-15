@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
 import {stableGlobeDetail,imageryReadyCallback,GLOBE_OVERVIEW,CtxDetailPrefetch,mapLoadingMessage} from '../src/globe-loading.js';
+import {compactMap} from '../src/nearby-imagery.js';
 import {MarsTerrain} from '../src/planet.js';
 import {planetImageryProvider} from '../src/context-display.js';
 
@@ -22,7 +23,7 @@ test('detail tolerance stays fixed through camera motion without delayed quality
  const callbacks={start:[],end:[]};const event=k=>({addEventListener(fn){callbacks[k].push(fn);return ()=>{};}});
  const viewer={camera:{moveStart:event('start'),moveEnd:event('end')},scene:{globe:{maximumScreenSpaceError:2.4}}};stableGlobeDetail(viewer);
  for(let i=0;i<10;i++){callbacks.start.forEach(fn=>fn());assert.equal(viewer.scene.globe.maximumScreenSpaceError,.6);callbacks.end.forEach(fn=>fn());assert.equal(viewer.scene.globe.maximumScreenSpaceError,.6);}
- assert.deepEqual(callbacks,{start:[],end:[]});assert.equal(viewer.scene.globe.tileCacheSize,256);assert.equal(viewer.scene.globe.preloadAncestors,true);assert.equal(viewer.scene.globe.preloadSiblings,false);
+ assert.deepEqual(callbacks,{start:[],end:[]});assert.equal(viewer.scene.globe.tileCacheSize,compactMap?384:768);assert.equal(viewer.scene.globe.preloadAncestors,true);assert.equal(viewer.scene.globe.preloadSiblings,true);
 });
 test('bootstrap photographs are existing local assets with explicit coarse resolution',()=>{
  assert.equal(GLOBE_OVERVIEW.maximumLevel,0);assert.equal(GLOBE_OVERVIEW.tileWidth,2048);

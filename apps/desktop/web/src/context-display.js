@@ -1,13 +1,15 @@
 import {geographicBounds} from './planet-grid.js';
 import {composeOpticalGaps,cropSourceMask} from './optical-gaps.js';
+import {compactMap} from './nearby-imagery.js';
 import {TileQueue} from './tile-queue.js';
 import {scheduledImage} from './scheduled-image.js';
 import {tintOpticalTile} from './viking-tint.js';
 
 // One canonical north-up processed image per source/style, shared by Cesium,
 // the full Leaflet map and the overview. Cancelling one view leaves others alive.
-const contextImages=new TileQueue(6,64);
+const contextImages=new TileQueue(6,compactMap ? 104 : 192);
 const contextBackground=new TileQueue(2,16);
+export const prefetchBusy=()=>contextImages.active>=4;
 const contextQueue=url=>/kind=baseline|\/(?:globe|color)-overview-/.test(url)?contextBackground:contextImages;
 const detailComposites=new Map();
 const colourReference=new TileQueue(3,24);
@@ -254,6 +256,7 @@ export function planetImageryProvider(C,options,display={}){
  provider.loadingAt=(lon,lat)=>[...pendingTiles.values()].some(c=>{const b=geographicBounds(c.x,c.y,c.z);return lon>=b[0]&&lon<=b[2]&&lat>=b[1]&&lat<=b[3];});
  // Warm the same decoded cache used by requestImage without claiming that
  // the sharper image has already been attached to the globe.
+ provider.prefetchBusy=prefetchBusy;
  provider.prefetch=(coords,signal)=>loadContextImage(options.url,coords,display,signal);
  return provider;
 }

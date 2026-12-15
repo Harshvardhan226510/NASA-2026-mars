@@ -1,3 +1,4 @@
+import {compactMap} from './nearby-imagery.js';
 // Keep one LOD tolerance throughout a pan/zoom. Raising it on moveStart selected
 // coarser terrain AND coarser attached imagery, even when sharper tiles were ready.
 // Cesium's normal refinement keeps loaded ancestors until children are renderable.
@@ -6,9 +7,9 @@ export function stableGlobeDetail(viewer,{compatible=false}={}){
  // Keep the tolerance fixed for each renderer, including while the camera moves.
  // Compatible graphics trade some mesh refinement for lower software-GPU cost.
  globe.maximumScreenSpaceError=compatible?1.15:.6;
- globe.tileCacheSize=256;
+ globe.tileCacheSize=compatible||compactMap ? 384 : 768;
  globe.preloadAncestors=true;
- globe.preloadSiblings=false;
+ globe.preloadSiblings=true;
 }
 // Custom image processing can outlive Cesium's network-completion render.
 // Wake requestRenderMode as soon as pixels are ready; debounce only UI readouts.
@@ -32,7 +33,8 @@ export function mapLoadingMessage({showGlobe,showFlat,native,retrying,prefetch,g
  return '';
 }
 
-// Warm one native-resolution tile near the reticle. Normal Cesium LOD still
+// Start the native reticle request immediately. NearbyImagery fills the wider
+// window at the view scale after motion settles. Normal Cesium LOD still
 // chooses what to draw across the viewport, so a 100 km view stays progressive.
 export class CtxDetailPrefetch{
  constructor(focus,onPending=()=>{}){this.focus=focus;this.onPending=onPending;}
