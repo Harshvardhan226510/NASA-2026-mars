@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
-const revision = 'c1c6b77c69dadbaf38de9701e70836d93e95c94d'
+const revision = '2aba563fb1a9a98bdc3db3769acad24d3f0fe8f7'
 const base =
   'https://raw.githubusercontent.com/Harshvardhan226510/NASA-2026-mars/' +
   revision +

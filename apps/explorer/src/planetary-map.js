@@ -46,7 +46,7 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
     zoomControl: false,
     attributionControl: false,
   })
-  const coords = initial?.center ?? [0, 0]
+  const coords = initial?.center ?? (b.kind === 'Uranus' ? [0, -40] : [0, 0])
   map.setView(
     [coords[1], coords[0]],
     initial?.zoom ?? Math.max(1, Math.ceil(Math.log2(innerWidth / 512))),
@@ -70,6 +70,8 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
   const labelLayer = L.layerGroup().addTo(map)
   const readout = node('div', '', host)
   readout.className = 'world-coords'
+  if (b.kind === 'Uranus' || b.id === 'triton')
+    notify('Voyager coverage · black regions have no image data')
   const pin = L.circleMarker([0, 0], {
     radius: 7,
     color: '#fff',

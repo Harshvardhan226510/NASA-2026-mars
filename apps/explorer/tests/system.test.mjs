@@ -34,7 +34,7 @@ test('catalogue fields have valid geographic bounds, name and numeric ID', () =>
     }
     n += rows.length
   }
-  assert.equal(n, 13659)
+  assert.equal(n, 13744)
 })
 test('TARS identifies moons, feature centres and the correct catalogue', () => {
   const sites = json('system/moon').map((row) => feature('moon', row))

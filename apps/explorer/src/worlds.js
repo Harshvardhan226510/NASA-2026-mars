@@ -34,6 +34,7 @@ async function gazetteer(b) {
 }
 const tours = [
   ['Where water hides', 'moon', 'ceres', 'europa', 'enceladus', 'titan'],
+  ['Voyager at Uranus', 'uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon'],
   ['The giant planets', 'jupiter', 'saturn', 'uranus', 'neptune'],
   ['Volcanoes & scars', 'mercury', 'venus', 'io', 'mimas', 'vesta'],
   ['Beyond Neptune', 'triton', 'pluto', 'charon', 'haumea', 'makemake', 'eris'],
@@ -354,6 +355,8 @@ export function worldsUI({ node, button, panel, link, close, home, notice, ask, 
       stage,
     )
     hint.className = 'spin-caption'
+    if (b.kind === 'Uranus' || id === 'triton')
+      hint.textContent = 'Voyager mosaic · black areas lack imagery'
     const menu = node('div', '', host)
     menu.className = 'discover-row'
     if (trip) {
@@ -397,7 +400,9 @@ export function worldsUI({ node, button, panel, link, close, home, notice, ask, 
         ? sites
         : b.features.map((n) => sites.find((p) => searchKey(p.name) === searchKey(n))).filter(Boolean)
     const featured = points[0] ?? sites[0]
-    const initial = featured ? [featured.center[0] + 10, featured.center[1] * 0.76] : [0, 8]
+    const initial = featured
+      ? [featured.center[0] + 10, b.kind === 'Uranus' ? -48 : featured.center[1] * 0.76]
+      : [0, 8]
     const pins = []
     if (layer !== 'venusclouds' && featured && !['phobos', 'deimos', 'triton'].includes(id)) {
       const pin = button(featured.name, () => visit(featured), disc)

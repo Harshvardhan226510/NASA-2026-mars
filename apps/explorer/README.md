@@ -14,7 +14,7 @@ The overview is colourized Viking imagery. CTX and regional HiRISE have partial 
 
 ## Solar System
 
-The 33 destinations in `lib/system.js` include interactive globes and five reference images. Surface coverage varies. Photographs, cloud visualizations and geographic mosaics have different uses. The Earth date selector uses NASA GIBS. The optional 3D terrain renderer and rover track are specific to Mars.
+The 38 destinations in `lib/system.js` include interactive globes and five reference images. Surface coverage varies. Photographs, cloud visualizations and geographic mosaics have different uses. The Earth date selector uses NASA GIBS. The optional 3D terrain renderer and rover track are specific to Mars.
 
 `stage-system.mjs` checks the local `data/system` directory against `system-assets.json` and stages it into `public/system`. Standalone builds retrieve the same asset revision from GitHub. See [map credits](data/system/CREDITS.md). NASA Trek products are keyed in `lib/products.js`. GET `/api/world?id=moon&z=3&x=8&y=4` returns a geographic image tile. The origin is fixed and the level and tile bounds are checked per product.
 
