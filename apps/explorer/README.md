@@ -18,6 +18,10 @@ The 38 destinations in `lib/system.js` include interactive globes and five refer
 
 `stage-system.mjs` checks the local `data/system` directory against `system-assets.json` and stages it into `public/system`. Standalone builds retrieve the same asset revision from GitHub. See [map credits](data/system/CREDITS.md). NASA Trek products are keyed in `lib/products.js`. GET `/api/world?id=moon&z=3&x=8&y=4` returns a geographic image tile. The origin is fixed and the level and tile bounds are checked per product.
 
+## Measurements and environmental layers
+
+The 2D and 3D viewers share Map tools. See [science and coverage](SCIENCE.md) for the model epochs, grid resolutions, attribution, wind conventions and the NOAA observation endpoint.
+
 ## TARS
 
 POST JSON to `/api/tars` with an optional lowercase `body` identifier and a `question` string of at most 420 characters. The guide ranks a small curated collection of NASA passages and retrieves named locations from the USGS catalogue. With a server-side `GROQ_API_KEY` it uses Groq chat completions. Set `GROQ_MODEL` to override the default. Never expose a key through Vite. Redeploy after changing environment variables. Without a key, on model failure or when citations are missing, the route returns archive mode. Citation numbers are range checked and each source links to its publisher. The small per-instance throttle is best effort. Configure a project-wide spending limit before promoting a paid model widely.

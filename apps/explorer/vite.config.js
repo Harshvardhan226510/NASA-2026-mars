@@ -1,5 +1,6 @@
 // The deployed routes are Vercel functions. Mount the same handlers for local development.
 import { defineConfig } from 'vite'
+import space from './api/space.mjs'
 import world from './api/world.mjs'
 import planet from './api/planet.mjs'
 import tars from './api/tars.mjs'
@@ -12,13 +13,15 @@ export default defineConfig({
         server.middlewares.use(async (req, res, next) => {
           const url = new URL(req.url, 'http://localhost')
           const route =
-            url.pathname === '/api/world'
-              ? world
-              : url.pathname === '/api/tars'
-                ? tars
-                : url.pathname === '/api/planet'
-                  ? planet
-                  : null
+            url.pathname === '/api/space'
+              ? space
+              : url.pathname === '/api/world'
+                ? world
+                : url.pathname === '/api/tars'
+                  ? tars
+                  : url.pathname === '/api/planet'
+                    ? planet
+                    : null
           if (!route) return next()
           try {
             req.query = Object.fromEntries(url.searchParams)

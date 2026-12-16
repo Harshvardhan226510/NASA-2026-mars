@@ -1,3 +1,6 @@
+import { science } from './science.js'
+import { vectorCanvas } from './projection.js'
+import { drawGlobeTools, globeTarget, attach } from './globe-tools.js'
 import L from 'leaflet'
 import { measure, nearest, pathSamples, quantity } from '../lib/measure.js'
 import { byId } from '../lib/system.js'
@@ -92,7 +95,7 @@ function names(map, layer, places, choose, drawing, points) {
   }
 }
 
-function profile(node, samples, elevation, imperial) {
+function profile(node, samples, elevation, imperial, mars) {
   const label = document.createElement('p')
   label.textContent = 'Reading regional elevations…'
   node.append(label)
@@ -104,7 +107,8 @@ function profile(node, samples, elevation, imperial) {
         hi = Math.max(...values)
       const altitude = (v) =>
         Math.round((v * (imperial ? 3.28084 : 1)) / 50) * 50 + (imperial ? ' ft' : ' m')
-      label.textContent = 'MOLA · ¼° grid · ' + altitude(lo) + ' to ' + altitude(hi)
+      label.textContent =
+        (mars ? 'MOLA · ¼° grid · ' : 'LOLA · 2° grid · ') + altitude(lo) + ' to ' + altitude(hi)
       const chart = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
       chart.setAttribute('viewBox', '0 0 260 48')
       chart.setAttribute('aria-label', 'Regional elevation along the route, from start to end')
@@ -148,7 +152,7 @@ export function mapTools({
   trigger.setAttribute('aria-expanded', 'false')
   trigger.setAttribute('aria-label', 'Map tools · Measure and layers')
   bar.append(trigger)
-  const challengeWorld = ['mars', 'moon', 'mercury'].includes(id)
+  const challengeWorld = id !== 'earth'
   box.className = 'map-lab'
   box.hidden = true
   box.ariaLabel = 'Map tools'
@@ -186,8 +190,8 @@ export function mapTools({
           (p) =>
             p.type === 'Crater' &&
             Math.abs(p.center[1]) < 32 &&
-            p.diameterKm >= 90 &&
-            p.diameterKm <= 220,
+            p.diameterKm >= Math.min(90, radius * 0.085) &&
+            p.diameterKm <= Math.min(220, radius * 0.45),
         )
       : []
   function next() {
@@ -210,7 +214,8 @@ export function mapTools({
     )
     const offset = mobile ? [22, 85 - h * 0.2] : [185, 12]
     const center = map.unproject(map.project([y, x], zoom).subtract(offset), zoom)
-    map.setView(center, zoom, { animate: false })
+    if (map.viewer) globeTarget(map, x, y, 1000 * crater.diameterKm * 2.8)
+    else map.setView(center, zoom, { animate: false })
     clear()
     box.scrollTop = 0
   }
@@ -220,11 +225,34 @@ export function mapTools({
     clear()
   }
   labels.checked = !mars
+  if (!mars && !sites().length) labels.parentElement.hidden = true
+  map.labEnabled = true
+  science(map, host, layers, id, signal)
   extra?.(layers)
+  const redraw = vectorCanvas(
+    map,
+    host,
+    (ctx, view) => {
+      if (map.viewer && enabled)
+        drawGlobeTools(ctx, view, map, {
+          points,
+          mode,
+          radius,
+          grid: lines.checked,
+          labels: labels.checked,
+          sites,
+          crater,
+          footprints: find('footprints')?.checked,
+        })
+    },
+    signal,
+  )
+  layers.addEventListener('change', redraw)
   const active = () => enabled && !box.hidden && tab === 'measure' && !done
   function refresh() {
     guides.clearLayers()
-    if (!enabled) return
+    redraw()
+    if (!enabled || map.viewer) return
     if (crater && tab === 'measure' && !box.hidden) {
       const [x, y] = crater.center
       L.circleMarker([y, nearest(x, map.getCenter().lng)], {
@@ -243,7 +271,7 @@ export function mapTools({
   labels.onchange = lines.onchange = refresh
   function paint() {
     drawing.clearLayers()
-    if (!points.length || !enabled) return
+    if (!points.length || !enabled || map.viewer) return
     const stat = measure(points, radius, mode === 'area')
     const coords = pathSamples(points, stat.legs)
     const dx = nearest(points[0][1], map.getCenter().lng) - points[0][1]
@@ -367,8 +395,8 @@ export function mapTools({
       ' · ' +
       quantity(value * (compare.radius / radius) ** (area ? 2 : 1), imperial, area)
     result.append(comparison)
-    if (!area && elevation && stat.length >= 30)
-      profile(result, pathSamples(points, stat.legs), elevation, imperial)
+    if (!area && elevation && stat.length >= (mars ? 30 : 125))
+      profile(result, pathSamples(points, stat.legs), elevation, imperial, mars)
   }
   function hide() {
     if (crater) {
@@ -428,7 +456,15 @@ export function mapTools({
   return {
     refresh: render,
     hide,
+    connect(viewer) {
+      attach(map, viewer)
+      render()
+    },
     setEnabled(on) {
+      if (map.labEnabled !== on) {
+        map.labEnabled = on
+        map.fire('labvisibility')
+      }
       enabled = on
       trigger.hidden = !on
       if (!on) hide()

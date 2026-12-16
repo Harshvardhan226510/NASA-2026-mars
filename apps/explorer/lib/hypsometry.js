@@ -1,15 +1,16 @@
-import { MOLA_HEIGHT, MOLA_WIDTH } from '../atlas/global-terrain.js'
-// Native MOLA cell centres. Weight by latitude so polar cells count less.
-export function reliefData(heightAt) {
-  const pixels = new Int16Array(MOLA_WIDTH * MOLA_HEIGHT)
+import { MOLA_HEIGHT } from '../atlas/global-terrain.js'
+// Native regional cell centres. Weight by latitude so polar cells count less.
+export function reliefData(heightAt, rows = MOLA_HEIGHT) {
+  const cols = rows * 2
+  const pixels = new Int16Array(cols * rows)
   const weights = new Float64Array(301)
   let total = 0
-  for (let y = 0; y < MOLA_HEIGHT; y++) {
-    const lat = 90 - (y + 0.5) / 4,
+  for (let y = 0; y < rows; y++) {
+    const lat = 90 - ((y + 0.5) * 180) / rows,
       weight = Math.cos((lat * Math.PI) / 180)
-    for (let x = 0; x < MOLA_WIDTH; x++) {
-      const h = heightAt((x + 0.5) / 4 - 180, lat)
-      pixels[y * MOLA_WIDTH + x] = h
+    for (let x = 0; x < cols; x++) {
+      const h = heightAt(((x + 0.5) * 180) / rows - 180, lat)
+      pixels[y * cols + x] = h
       const bucket = Math.max(0, Math.floor(h / 100) + 101)
       if (bucket < weights.length) weights[bucket] += weight
       total += weight

@@ -1,12 +1,14 @@
 import { mapTools } from './map-tools.js'
-import { marsLayers } from './mars-layers.js'
+import { terrainLayers } from './mars-layers.js'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { PlanetImageLayer } from '../atlas/context-imagery.js'
 import { planetImageryProvider } from '../atlas/context-display.js'
 import { MarsTerrain, BASE_URL, CTX_URL, overviewElevation } from '../atlas/planet.js'
 import { REGIONAL_IMAGERY, regionalTileUrl } from '../atlas/regional-sources.js'
-import { startGraphics, watchGraphics } from '../atlas/graphics-startup.js'
+import { cesium, makeViewer } from './viewer.js'
+import { centre } from './projection.js'
+import { watchGraphics } from '../atlas/graphics-startup.js'
 import { stableGlobeDetail } from '../atlas/globe-loading.js'
 import { GroundSky } from '../atlas/ground-sky.js'
 import { marsSun, solarAt } from '../atlas/solar-geometry.js'
@@ -167,7 +169,7 @@ export function surface(pick, notice, { close, sites, choose }) {
       close,
       notify: notice,
       elevation: overviewElevation,
-      extra: (root) => marsLayers(map, root, overviewElevation, notice),
+      extra: (root) => terrainLayers(map, root, overviewElevation, notice),
     })
     L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
     marker = L.circleMarker([0, 0], {
@@ -183,6 +185,12 @@ export function surface(pick, notice, { close, sites, choose }) {
   function stop3D() {
     version++
     if (viewer) {
+      let pos
+      try {
+        if (active && !viewer.isDestroyed()) pos = centre(map)
+      } catch {}
+      lab.connect(null)
+      if (pos) map.setView([pos.lat, wrap(pos.lng)], map.getZoom(), { animate: false })
       viewer.terrainProvider.dispose?.()
       viewer.destroy()
       viewer = null
@@ -209,20 +217,6 @@ export function surface(pick, notice, { close, sites, choose }) {
     if (mark) marker.setLatLng(latlng(p)).addTo(map)
     else marker.remove()
     quality()
-  }
-  function loadCesium() {
-    if (window.Cesium) return Promise.resolve(window.Cesium)
-    return new Promise((resolve, reject) => {
-      const css = document.createElement('link')
-      css.rel = 'stylesheet'
-      css.href = '/cesium/Widgets/widgets.css'
-      document.head.append(css)
-      const s = document.createElement('script')
-      s.src = '/cesium/Cesium.js'
-      s.onload = () => resolve(window.Cesium)
-      s.onerror = () => reject(Error('Cesium unavailable'))
-      document.head.append(s)
-    })
   }
   function sky() {
     const C = window.Cesium
@@ -271,36 +265,12 @@ export function surface(pick, notice, { close, sites, choose }) {
       zoom = map.getZoom()
     focus = [wrap(centre.lng), centre.lat]
     try {
-      const C = await (engine ??= loadCesium())
+      const C = await (engine ??= cesium())
       if (ticket !== version) return
       const ellipsoid = new C.Ellipsoid(R, R, R)
       C.Ellipsoid.default = ellipsoid
       terrain.hidden = false
-      const result = await startGraphics(
-        (options) =>
-          new C.Viewer(terrain, {
-            ellipsoid,
-            globe: new C.Globe(ellipsoid),
-            mapProjection: new C.GeographicProjection(ellipsoid),
-            terrainProvider: new C.EllipsoidTerrainProvider({ ellipsoid }),
-            skyAtmosphere: false,
-            skyBox: false,
-            baseLayer: false,
-            animation: false,
-            timeline: false,
-            geocoder: false,
-            baseLayerPicker: false,
-            homeButton: false,
-            navigationHelpButton: false,
-            sceneModePicker: false,
-            fullscreenButton: false,
-            selectionIndicator: false,
-            infoBox: false,
-            requestRenderMode: true,
-            ...options,
-          }),
-        { clear: () => terrain.replaceChildren() },
-      )
+      const result = await makeViewer(C, terrain, ellipsoid)
       if (ticket !== version) {
         result.viewer.destroy()
         return
@@ -350,9 +320,12 @@ export function surface(pick, notice, { close, sites, choose }) {
         const v = viewer.scene.globe.pick(viewer.camera.getPickRay(position), viewer.scene)
         if (!v) return
         const p = ellipsoid.cartesianToCartographic(v)
-        pick([C.Math.toDegrees(p.longitude), C.Math.toDegrees(p.latitude)], true)
+        const lng = C.Math.toDegrees(p.longitude),
+          lat = C.Math.toDegrees(p.latitude)
+        if (!lab.pick({ lng, lat })) pick([lng, lat], true)
       }, C.ScreenSpaceEventType.LEFT_CLICK)
-      lab.setEnabled(false)
+      setStyle()
+      lab.connect(viewer)
       flat.hidden = true
       el('dimension').textContent = '2D'
       el('sky').hidden = false

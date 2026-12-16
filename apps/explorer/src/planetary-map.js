@@ -1,3 +1,6 @@
+import { world3D } from './world-3d.js'
+import { terrainLayers } from './mars-layers.js'
+import { lunarElevation } from '../lib/science.js'
 import { mapTools } from './map-tools.js'
 import L from 'leaflet'
 import { products } from '../lib/products.js'
@@ -56,8 +59,9 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
   const tools = node('div', '', host)
   tools.className = 'astro-tools'
   button('← ' + b.name, back, tools)
-  button('+', () => map.zoomIn(), tools).ariaLabel = 'Zoom in'
-  button('−', () => map.zoomOut(), tools).ariaLabel = 'Zoom out'
+  const dimension = button('3D', () => {}, tools)
+  button('+', () => globe.zoom(1), tools).ariaLabel = 'Zoom in'
+  button('−', () => globe.zoom(-1), tools).ariaLabel = 'Zoom out'
   const day = node('input', '', tools)
   day.type = 'date'
   day.hidden = true
@@ -179,6 +183,7 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
       pin.remove()
     }
     lab?.setEnabled(id !== 'venusclouds')
+    globe.imagery(id, day.value)
     update()
   }
   const lab = b.cloud
@@ -188,6 +193,8 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
         host,
         bar: tools,
         radius: b.radius,
+        elevation: b.id === 'moon' ? lunarElevation : null,
+        extra: b.id === 'moon' ? (root) => terrainLayers(map, root, lunarElevation, notify, true) : null,
         id: b.id,
         sites: () => sites,
         choose,
@@ -195,6 +202,19 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
         notify,
         signal,
       })
+  const globe = world3D({
+    map,
+    host,
+    b,
+    lab,
+    container,
+    signal,
+    notify,
+    button: dimension,
+    select,
+    readout,
+    update,
+  })
   if (variants[b.id]) {
     const select = node('select', '', tools)
     select.ariaLabel = 'Imagery'
@@ -211,7 +231,7 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
     pin.setLatLng(p).addTo(map)
     inspect({ ...item, body: b.id, zoom: map.getZoom() })
   }
-  map.on('click', (e) => {
+  function select(e) {
     if (Math.abs(e.latlng.lat) > 90) return
     if (b.cloud || mode === 'venusclouds')
       return notify('Atmospheric patterns change over time. These positions are illustrative.')
@@ -221,7 +241,8 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
       center: [wrap(e.latlng.lng), e.latlng.lat],
       type: 'Selected location',
     })
-  })
+  }
+  map.on('click', select)
   map.on('moveend zoomend', update)
   setLayer(mode)
   if (initial && !b.cloud && mode !== 'venusclouds') choose(initial)
