@@ -1,3 +1,4 @@
+import { mapTools } from './map-tools.js'
 import L from 'leaflet'
 import { products } from '../lib/products.js'
 const wrap = (x) => ((((x + 180) % 360) + 360) % 360) - 180
@@ -67,7 +68,6 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
   day.onchange = () => {
     if (day.value && day.checkValidity()) setLayer('earthmodis')
   }
-  const labelLayer = L.layerGroup().addTo(map)
   const readout = node('div', '', host)
   readout.className = 'world-coords'
   if (b.kind === 'Uranus' || b.id === 'triton')
@@ -83,10 +83,6 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
   let basemap,
     detail,
     mode = layer,
-    measuring = false,
-    line,
-    origin,
-    labels = true,
     loaded = false,
     failed = false
   function update() {
@@ -102,39 +98,6 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
         : failed
           ? 'Global overview · detail unavailable'
           : 'Global overview')
-    labelLayer.clearLayers()
-    if (!labels || measuring || b.cloud || mode === 'venusclouds') return
-    const bounds = map.getBounds().pad(0.05),
-      shown = []
-    for (const item of sites) {
-      const [x, y] = item.center,
-        p = [y, x + 360 * Math.round((center.lng - x) / 360)]
-      if (!bounds.contains(p)) continue
-      const pixel = map.latLngToContainerPoint(p)
-      if (pixel.y < 155 || pixel.y > innerHeight - 90 || pixel.x < 20 || pixel.x > innerWidth - 125)
-        continue
-      if (shown.some((q) => Math.abs(q.x - pixel.x) < 155 && Math.abs(q.y - pixel.y) < 48)) continue
-      shown.push(pixel)
-      const marker = L.circleMarker(p, {
-        radius: 4,
-        color: '#fff',
-        fillColor: '#1d1612',
-        fillOpacity: 1,
-        weight: 1.5,
-        bubblingMouseEvents: false,
-      }).addTo(labelLayer)
-      const text = document.createElement('span')
-      text.textContent = item.name
-      marker
-        .bindTooltip(text, {
-          permanent: true,
-          direction: 'right',
-          interactive: true,
-          className: 'astro-label',
-        })
-        .on('click', () => choose(item))
-      if (shown.length === 24) break
-    }
   }
   function setLayer(id) {
     mode = id
@@ -213,10 +176,24 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
     }
     if (id === 'venusclouds') {
       pin.remove()
-      clearLine()
     }
+    lab?.setEnabled(id !== 'venusclouds')
     update()
   }
+  const lab = b.cloud
+    ? null
+    : mapTools({
+        map,
+        host,
+        bar: tools,
+        radius: b.radius,
+        id: b.id,
+        sites: () => sites,
+        choose,
+        close: ui.close,
+        notify,
+        signal,
+      })
   if (variants[b.id]) {
     const select = node('select', '', tools)
     select.ariaLabel = 'Imagery'
@@ -225,73 +202,11 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
     select.value = mode
     select.onchange = () => setLayer(select.value)
   }
-  function clearLine() {
-    origin = null
-    line?.remove()
-    measuring = false
-    if (ruler) ruler.textContent = 'Measure'
-    update()
-  }
-  let ruler
-  if (!b.cloud) {
-    const toggle = button(
-      'Labels on',
-      () => {
-        labels = !labels
-        toggle.textContent = 'Labels ' + (labels ? 'on' : 'off')
-        update()
-      },
-      tools,
-    )
-    ruler = button(
-      'Measure',
-      () => {
-        if (measuring) {
-          clearLine()
-          return
-        }
-        if (mode === 'venusclouds') return notify('Switch to radar to measure the terrain.')
-        clearLine()
-        measuring = true
-        update()
-        ruler.textContent = 'Cancel'
-        notify('Select two points to measure distance')
-      },
-      tools,
-    )
-  }
   L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
   function choose(item) {
     const [x, y] = item.center,
       p = [y, x + 360 * Math.round((map.getCenter().lng - x) / 360)]
-    if (measuring) {
-      if (!origin) {
-        origin = p
-        pin.setLatLng(p).addTo(map)
-        notify('Choose the second point')
-        return
-      }
-      p[1] += 360 * Math.round((origin[1] - p[1]) / 360)
-      const distance = map.distance(origin, p) / 1000
-      if (distance < 0.0001) return
-      line = L.polyline([origin, p], { color: '#ffb28a', dashArray: '6 5', interactive: false }).addTo(
-        map,
-      )
-      line
-        .bindTooltip(
-          '≈ ' +
-            distance.toLocaleString(undefined, { maximumFractionDigits: 2 }) +
-            ' km · spherical distance',
-          { permanent: true, direction: 'top' },
-        )
-        .openTooltip()
-      measuring = false
-      ruler.textContent = 'Measure'
-      update()
-      notify('Distance · ' + distance.toLocaleString(undefined, { maximumFractionDigits: 2 }) + ' km')
-      return
-    }
-    line?.remove()
+    lab?.hide()
     pin.setLatLng(p).addTo(map)
     inspect({ ...item, body: b.id, zoom: map.getZoom() })
   }
@@ -299,6 +214,7 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
     if (Math.abs(e.latlng.lat) > 90) return
     if (b.cloud || mode === 'venusclouds')
       return notify('Atmospheric patterns change over time. These positions are illustrative.')
+    if (lab?.pick(e.latlng)) return
     choose({
       name: b.name + ' point',
       center: [wrap(e.latlng.lng), e.latlng.lat],

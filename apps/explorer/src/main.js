@@ -84,6 +84,7 @@ try {
 const atlas = surface(
   (center, keep) => visit({ name: 'Surface point', center, type: 'Mars', zoom: 8 }, null, keep),
   notice,
+  { close, sites: () => sites, choose: visit },
 )
 const regions = Object.values(REGIONAL_IMAGERY)
   .filter((s) => s.name.includes('HiRISE'))
@@ -488,6 +489,8 @@ fetch('/mars-gazetteer.json')
       ...p,
       zoom: Math.min(14, Math.max(2, Math.round(Math.log2(25000 / Math.max(0.1, p.diameterKm || 1))))),
     }))
+    sites.sort((a, b) => (b.diameterKm || 0) - (a.diameterKm || 0))
+    atlas.refreshLabels()
     if (document.activeElement === query) query.oninput()
   })
   .catch(() => notice('Full place search is unavailable. Featured destinations are ready.'))

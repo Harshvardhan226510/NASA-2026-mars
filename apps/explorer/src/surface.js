@@ -1,3 +1,5 @@
+import { mapTools } from './map-tools.js'
+import { marsLayers } from './mars-layers.js'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { PlanetImageLayer } from '../atlas/context-imagery.js'
@@ -57,7 +59,8 @@ export function coords([x, y]) {
     (x < 0 ? 'W' : 'E')
   )
 }
-export function surface(pick, notice) {
+export function surface(pick, notice, { close, sites, choose }) {
+  let lab
   let map,
     marker,
     trace,
@@ -107,7 +110,8 @@ export function surface(pick, notice) {
       layer.setOpacity(show ? 1 : 0)
       if (viewer && i < viewer.imageryLayers.length) viewer.imageryLayers.get(i).show = show
     }
-    flat.style.filter = terrain.style.filter = style.value === 'grey' ? 'grayscale(1)' : ''
+    terrain.style.filter = style.value === 'grey' ? 'grayscale(1)' : ''
+    flat.classList.toggle('monochrome', style.value === 'grey')
     viewer?.scene.requestRender()
   }
   style.onchange = setStyle
@@ -127,7 +131,7 @@ export function surface(pick, notice) {
       attributionControl: false,
     })
     map.on('click', (e) => {
-      if (Math.abs(e.latlng.lat) <= 90) pick([wrap(e.latlng.lng), e.latlng.lat])
+      if (Math.abs(e.latlng.lat) <= 90 && !lab.pick(e.latlng)) pick([wrap(e.latlng.lng), e.latlng.lat])
     })
     map.on('moveend zoomend', quality)
     for (const { url, size, min = 0, max, bounds, ...opts } of layers) {
@@ -151,6 +155,20 @@ export function surface(pick, notice) {
       flatLayers.push(layer)
       layer.on('tileload', quality).addTo(map)
     }
+    const host = el('mapui')
+    lab = mapTools({
+      map,
+      host,
+      bar: host,
+      radius: R / 1000,
+      id: 'mars',
+      sites,
+      choose,
+      close,
+      notify: notice,
+      elevation: overviewElevation,
+      extra: (root) => marsLayers(map, root, overviewElevation, notice),
+    })
     L.control.scale({ imperial: false, position: 'bottomright' }).addTo(map)
     marker = L.circleMarker([0, 0], {
       color: '#fff',
@@ -174,12 +192,14 @@ export function surface(pick, notice) {
     el('dimension').textContent = '3D'
     el('sky').hidden = true
     el('ground-help').replaceChildren()
+    lab?.setEnabled(active)
     if (map && active) {
       map.invalidateSize()
       quality()
     }
   }
   function show(p, zoom = 5, mark = true) {
+    lab?.hide()
     active = true
     focus = p
     stop3D()
@@ -332,6 +352,7 @@ export function surface(pick, notice) {
         const p = ellipsoid.cartesianToCartographic(v)
         pick([C.Math.toDegrees(p.longitude), C.Math.toDegrees(p.latitude)], true)
       }, C.ScreenSpaceEventType.LEFT_CLICK)
+      lab.setEnabled(false)
       flat.hidden = true
       el('dimension').textContent = '2D'
       el('sky').hidden = false
@@ -365,8 +386,12 @@ export function surface(pick, notice) {
       active = false
       stop3D()
     },
+    refreshLabels() {
+      lab?.refresh()
+    },
     elevation: overviewElevation,
     track(line) {
+      lab?.hide()
       stop3D()
       trace.setLatLngs(line.map(latlng))
       const end = latlng(line.at(-1))
