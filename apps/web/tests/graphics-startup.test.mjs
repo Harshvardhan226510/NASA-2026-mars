@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {graphicsOptions,startGraphics,GraphicsStartupError,recoveryURL,watchGraphics,showGraphicsRecovery} from '../src/graphics-startup.js';
+import {recoverStartup,graphicsOptions,startGraphics,GraphicsStartupError,recoveryURL,watchGraphics,showGraphicsRecovery} from '../src/graphics-startup.js';
 import {basicDestinations,basicSelection} from '../src/basic-map-data.js';
 
 test('a failed graphics allocation retries lighter contexts, cleaning each failed canvas',async()=>{
  const tried=[],delays=[];let cleared=0;const viewer={id:1};
  const result=await startGraphics((options,mode)=>{tried.push(mode);assert.equal(options.showRenderLoopErrors,false);if(mode!=='webgl1')throw Error('The browser supports WebGL, but initialization failed.');return viewer;},{clear:()=>cleared++,wait:async ms=>delays.push(ms)});
  assert.deepEqual(tried,['standard','compatible','webgl1']);assert.equal(cleared,2);assert.deepEqual(delays,[250,250]);assert.equal(result.viewer,viewer);assert.equal(result.mode,'webgl1');
- assert.equal(graphicsOptions('compatible').contextOptions.webgl.antialias,false);assert.equal(graphicsOptions('compatible').contextOptions.webgl.stencil,true);assert.equal(graphicsOptions('webgl1').contextOptions.requestWebgl1,true);
+ assert.equal(graphicsOptions('compatible').contextOptions.webgl.antialias,false);assert.equal(graphicsOptions('compatible').contextOptions.webgl.stencil,false);assert.equal(graphicsOptions('webgl1').contextOptions.requestWebgl1,true);
 });
 
 test('unsupported graphics have a bounded failure, while programming errors are not retried',async()=>{
@@ -56,4 +56,14 @@ test('the basic map retains valid places and sourced spacecraft, including saved
  assert.deepEqual(basicSelection('#region=COORDINATES&lon=497&lat=-4.8',entries),{point:[137,-4.8],zoom:7});
  for(const hash of ['#region=COORDINATES&lon=0&lat=95','#region=COORDINATES&lon=&lat=0','#spacecraft=mro'])assert.equal(basicSelection(hash,entries),null);
  assert.deepEqual(basicDestinations({regions:[null,{id:'bad',name:'Bad',center:[NaN,0]}]},[null,{domain:'mars_orbit'}]),[]);
+});
+
+test('the reported WebGL failure automatically opens 2D without hiding other errors',async()=>{
+ const reason=new Error('The browser supports WebGL, but initialization failed.');
+ const opened=[],errors=[];
+ const handle=e=>recoverStartup(e,async()=>opened.push('2D'),error=>errors.push(error));
+ await startGraphics(()=>{throw reason;},{wait:async()=>{}}).catch(handle);
+ assert.deepEqual(opened,['2D']);assert.deepEqual(errors,[]);
+ const bug=new Error('unrelated programming error');
+ await handle(bug);assert.deepEqual(errors,[bug]);
 });

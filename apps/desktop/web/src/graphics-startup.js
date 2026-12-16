@@ -2,7 +2,7 @@ export const graphicsFailure=error=>/webgl|graphics context|rendering context/i.
 
 export function graphicsOptions(mode='standard'){
  const options={showRenderLoopErrors:false};
- if(mode!=='standard')Object.assign(options,{msaaSamples:1,contextOptions:{requestWebgl1:mode==='webgl1',allowTextureFilterAnisotropic:false,webgl:{alpha:false,antialias:false,stencil:true,powerPreference:'default',preserveDrawingBuffer:false,failIfMajorPerformanceCaveat:false}}});
+ if(mode!=='standard')Object.assign(options,{msaaSamples:1,contextOptions:{requestWebgl1:mode==='webgl1',allowTextureFilterAnisotropic:false,webgl:{alpha:true,antialias:false,stencil:false,powerPreference:'low-power',preserveDrawingBuffer:false,failIfMajorPerformanceCaveat:false}}});
  return options;
 }
 
@@ -19,6 +19,15 @@ export async function startGraphics(create,{compatible=false,clear=()=>{},wait=m
   if(mode!==modes.at(-1))await wait(250);
  }
  throw new GraphicsStartupError(errors);
+}
+
+// Only fail over before a viewer exists. Other boot failures need diagnostics.
+export async function recoverStartup(error,openFlat,report=showGraphicsRecovery){
+ if(!(error instanceof GraphicsStartupError)&&error?.name!=='CesiumLoadError')return report(error);
+ try{
+  console.warn('3D initialization unavailable, opening 2D',error.cause?.message??error.message);
+  await openFlat();
+ }catch(fallbackError){report(fallbackError);}
 }
 
 export function recoveryURL(href,basic=false){

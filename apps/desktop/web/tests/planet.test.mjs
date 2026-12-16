@@ -19,3 +19,14 @@ test('global display subdivision allows full CTX detail but has a finite ceiling
  assert.equal(MarsTerrain.prototype.getTileDataAvailable(0,0,15),false);
 });
 test('native terrain subdivision stops at the observation boundary and its published ceiling',()=>{const bounds=geographicBounds(180000,80000,17),provider={dataset:{status:'complete',bounds}};assert.equal(MarsTerrain.prototype.getTileDataAvailable.call(provider,180000,80000,16),true);assert.equal(MarsTerrain.prototype.getTileDataAvailable.call(provider,0,0,16),false);assert.equal(MarsTerrain.prototype.getTileDataAvailable.call(provider,360000,160000,17),false);});
+
+test('regional imagery can refine within publisher footprints only',async()=>{
+ const {REGIONAL_IMAGERY}=await import('../src/regional-sources.js');
+ assert.equal(Object.keys(REGIONAL_IMAGERY).length,12);
+ for(const source of Object.values(REGIONAL_IMAGERY)){
+  const [w,s,e,n]=source.bounds,span=180/2**source.max;
+  const x=Math.floor(((w+e)/2+180)/span),y=Math.floor((90-(s+n)/2)/span);
+  assert.equal(MarsTerrain.prototype.getTileDataAvailable(x,y,source.max-1),true);
+ }
+ assert.equal(MarsTerrain.prototype.getTileDataAvailable(0,0,16),false);
+});

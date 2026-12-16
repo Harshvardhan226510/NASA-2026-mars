@@ -1,5 +1,6 @@
 import {desktopState,desktopOffline} from './desktop-mode.js';
 import Lerc from 'lerc';
+import {REGIONAL_IMAGERY} from './regional-sources.js';
 import {TileQueue} from './tile-queue.js';
 import {recoverSurfaceRead} from './recovery.js';
 import {geographicBounds,overlaps} from './planet-grid.js';
@@ -146,7 +147,15 @@ export class MarsTerrain{
   const native=this.dataset?Math.min(4,2**(Math.max(0,level-7)/2)):1;
   return this.error0*native/2**level;
  }
- getTileDataAvailable(x,y,level){return level<=14||(level<=16&&this.dataset?.status==='complete'&&overlaps(geographicBounds(x,y,level+1),this.dataset.bounds));}
+ getTileDataAvailable(x,y,level){
+  if(level<=14)return true;
+  if(level>16)return false;
+  // Subdivide only under real coverage so Cesium can attach the fine
+  // photographs. The terrain samples still come from the original DEM.
+  const bounds=geographicBounds(x,y,level+1);
+  return (this.dataset?.status==='complete'&&overlaps(bounds,this.dataset.bounds))||
+   Object.values(REGIONAL_IMAGERY).some(source=>source.max>=level+1&&overlaps(bounds,source.bounds));
+ }
  loadTileDataAvailability(){return undefined;}
  requestTileGeometry(x,y,level,request){
   const controller=new AbortController();const run=async()=>{this.controllers.add(controller);try{return await this.buildTile(x,y,level,controller.signal);}catch(error){if(!controller.signal.aborted)console.warn('mars_geometry_failed',level,y,x,error.stack??error.message);throw error;}finally{this.controllers.delete(controller);}};

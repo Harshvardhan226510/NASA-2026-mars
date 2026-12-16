@@ -59,7 +59,7 @@ import {pickViewFocus,reticlePoint} from './view-focus.js';
 import {showOverview,walkOverviewTarget,watchOverviewLayout} from './overview-layout.js';
 import './surface-readout.css';
 import './spacecraft-history.css';
-import {startGraphics,watchGraphics,showGraphicsRecovery} from './graphics-startup.js';
+import {startGraphics,watchGraphics,showGraphicsRecovery,recoverStartup} from './graphics-startup.js';
 import './graphics-recovery.css';
 import {SolarLighting} from './solar-lighting.js';
 import './solar-lighting.css';
@@ -375,7 +375,7 @@ function deployAtCamp(){if(!visitCamp())return;siteEvaluator.panel.hidden=true;m
 async function boot(){
  const pyxis=document.body.classList.contains('ui-pyxis');
  for(let i=0;!window.Cesium&&i<500;i++)await new Promise(r=>setTimeout(r,60));
- if(!window.Cesium)throw new Error('The 3D library could not load. Refresh when the connection is available.');
+ if(!window.Cesium)throw Object.assign(new Error('The 3D library could not load.'),{name:'CesiumLoadError'});
  const C=window.Cesium,ellipsoid=new C.Ellipsoid(R,R,R),projection=new C.GeographicProjection(ellipsoid);
  C.Ellipsoid.default=ellipsoid;
  protectTerrainPickBounds(C);
@@ -598,6 +598,9 @@ async function boot(){
 }
 initInterface();
 if(new URLSearchParams(location.search).get('map')==='basic2d')import('./basic-map.js').then(m=>m.openBasicMap()).catch(showGraphicsRecovery);
-else boot().then(()=>document.dispatchEvent(new Event('atlas-ready'))).catch(showGraphicsRecovery);
+else boot().then(()=>document.dispatchEvent(new Event('atlas-ready'))).catch(error=>recoverStartup(error,async()=>{
+ const {openBasicMap}=await import('./basic-map.js');
+ await openBasicMap({automatic:true});
+}));
 
 import './voice-activity.css';

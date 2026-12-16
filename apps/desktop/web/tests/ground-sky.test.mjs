@@ -19,3 +19,11 @@ test('illustrative star positions are stable unit vectors, without random flicke
  const stars=skyStars();assert.equal(stars.length,700);assert.deepEqual(stars,skyStars());
  for(const star of stars){assert.ok(Math.abs(Math.hypot(...star.direction)-1)<1e-12);assert.ok(star.brightness>=.35&&star.brightness<=1);}
 });
+
+test('sky has a dusty horizon, blue sunset halo and a dim night sky',()=>{
+ const haze=skyColor(0,0,40),zenith=skyColor(1,0,40);
+ assert.ok(haze[0]>zenith[0]);
+ const halo=skyColor(.05,.998,0);
+ assert.ok(halo[2]>halo[0]);
+ assert.ok(skyColor(1,0,-25).every(v=>v<35));
+});
