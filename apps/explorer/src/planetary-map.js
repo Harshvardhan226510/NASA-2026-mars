@@ -114,7 +114,8 @@ export function planetaryMap(host, b, sites, initial, layer, ui) {
             [-90, dx - 180],
             [90, dx + 180],
           ],
-          { interactive: false, zIndex: 1 },
+          // Keep the overview below detail tiles even when it loads last.
+          { pane: 'tilePane', interactive: false, zIndex: 1 },
         ),
       ),
     ).addTo(map)
