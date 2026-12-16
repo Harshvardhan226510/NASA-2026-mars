@@ -1,0 +1,8 @@
+/public/
+/atlas/
+/dist/
+/node_modules/
+/.vercel/
+.env*
+!/lib/
+!/lib/*.js

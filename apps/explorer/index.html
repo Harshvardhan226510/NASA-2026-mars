@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#08090e" />
+    <title>Pyxis Explorer • Mars</title>
+    <meta
+      name="description"
+      content="Turn a globe of Mars, follow Perseverance, and explore canyons, craters and volcanoes through real orbital imagery."
+    />
+    <script>
+      window.CESIUM_BASE_URL = '/cesium/'
+    </script>
+  </head>
+  <body>
+    <canvas id="stars" aria-hidden="true"></canvas>
+    <div id="flat" hidden></div>
+    <div id="terrain" hidden></div>
+    <header>
+      <button id="home" aria-label="Pyxis Explorer home">
+        <svg
+          viewBox="0 0 50 50"
+          width="43"
+          height="43"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+        >
+          <circle cx="25" cy="25" r="16" />
+          <ellipse cx="25" cy="25" rx="26" ry="7" transform="rotate(-35 25 25)" />
+          <circle cx="40" cy="11" r="3" stroke="none" fill="#ffa06a" /></svg
+        ><span>Pyxis <b>Explorer</b></span>
+      </button>
+      <div id="search">
+        <i data-lucide="search"></i
+        ><input
+          type="search"
+          id="query"
+          autocomplete="off"
+          placeholder="Search Mars"
+          aria-label="Search Mars"
+        /><kbd>/</kbd>
+        <div id="results" hidden></div>
+      </div>
+      <nav>
+        <button id="system" title="Solar system">
+          <i data-lucide="orbit"></i><span>Solar system</span></button
+        ><button id="saved" title="Saved places"><i data-lucide="bookmark"></i></button
+        ><button id="ask"><i data-lucide="sparkles"></i><span>Ask TARS</span></button>
+      </nav>
+    </header>
+    <main id="landing">
+      <section id="hero">
+        <div id="intro">
+          <small><em></em> Planet 04 &nbsp; / &nbsp; Solar system</small>
+          <h1>Mars</h1>
+          <p>
+            From the highest volcano to ancient river deltas, explore a world shaped by fire and water.
+          </p>
+          <div class="stats">
+            <div><small>Diameter</small>6,779 km</div>
+            <div><small>Length of day</small>24h 39m</div>
+            <div><small>Moons</small>2</div>
+          </div>
+          <div class="row">
+            <button class="primary" id="start">
+              Explore surface <i data-lucide="arrow-up-right"></i></button
+            ><button id="tour"><i data-lucide="play"></i>Take a tour</button>
+          </div>
+        </div>
+        <div id="world">
+          <canvas
+            id="ball"
+            tabindex="0"
+            aria-label="Rotate Mars with arrows or drag. Press Enter to visit the centre."
+          ></canvas>
+          <div id="pins"></div>
+        </div>
+        <div id="rotate"><i data-lucide="move-horizontal"></i>Drag to rotate</div>
+      </section>
+      <section id="highlights">
+        <div class="row">
+          <h2>Places to explore</h2>
+          <button id="all">See all <i data-lucide="arrow-right"></i></button>
+        </div>
+        <div id="cards"></div>
+      </section>
+    </main>
+    <div id="mapui" hidden>
+      <div id="controls">
+        <button id="back" title="Back to orbit"><i data-lucide="globe"></i></button
+        ><button id="dimension">3D</button
+        ><button id="plus" title="Zoom in"><i data-lucide="plus"></i></button
+        ><button id="minus" title="Zoom out"><i data-lucide="minus"></i></button
+        ><button id="sky" hidden title="Change simulated sky"><i data-lucide="sun"></i></button>
+      </div>
+      <div id="ground-help" hidden></div>
+      <div id="position"></div>
+    </div>
+    <aside hidden>
+      <button id="close" aria-label="Close panel"><i data-lucide="x"></i></button>
+      <article></article>
+    </aside>
+    <footer>
+      <button id="credits"><i data-lucide="info"></i> Map sources</button
+      ><span>NASA / JPL-Caltech · USGS</span>
+    </footer>
+    <output id="notice" hidden role="status"></output>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
