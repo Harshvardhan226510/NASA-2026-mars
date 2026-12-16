@@ -18,7 +18,8 @@ import {
 } from 'lucide'
 import { globe } from './orbit.js'
 import { surface, coords } from './surface.js'
-import { places, worlds, facts } from '../lib/guide.js'
+import { worldsUI } from './worlds.js'
+import { places, facts } from '../lib/guide.js'
 import { REGIONAL_IMAGERY } from '../atlas/regional-sources.js'
 
 const $ = (s) => document.querySelector(s),
@@ -108,6 +109,7 @@ function panel(label, title) {
   return view
 }
 function home() {
+  universe.leave()
   close()
   atlas.hide()
   id('mapui').hidden = true
@@ -124,6 +126,11 @@ function openMap(center, zoom, mark = true) {
   history.replaceState(null, '', '#' + [...center, zoom].join(','))
 }
 function visit(p, tour = null, keep = false) {
+  if (p.body) {
+    query.value = ''
+    return universe.go(p)
+  }
+  if (universe.current() !== 'mars') home()
   query.value = ''
   if (!keep) openMap(p.center, p.zoom ?? 6)
   panel(tour === null ? p.type : 'Guided tour · ' + (tour + 1) + ' / 4', p.name)
@@ -239,14 +246,15 @@ async function walk() {
   }
 }
 function ask(initial = '') {
-  const current = panel('Mars guide', 'Ask TARS')
+  const world = universe.context()
+  const current = panel((world?.name ?? 'Solar system') + ' guide', 'Ask TARS')
   node(
     'p',
     'Explore NASA observations and USGS place names. When Groq is enabled, your question is sent to Groq with the matching passages.',
   )
   const form = node('form', ''),
     box = node('input', '', form)
-  box.placeholder = 'Ask a question about Mars'
+  box.placeholder = 'Ask about ' + (world?.name ?? 'the solar system')
   box.maxLength = 420
   box.required = true
   const submit = node('button', 'Ask →', form)
@@ -260,7 +268,7 @@ function ask(initial = '') {
       const r = await fetch('/api/tars', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, body: world?.id }),
       })
       if (r.status === 429) {
         pending.textContent = 'Try again in a minute.'
@@ -276,7 +284,10 @@ function ask(initial = '') {
       node('p', data.answer)
       data.sources.forEach((s, i) => {
         link('[' + (i + 1) + '] ' + s.name, s.source)
-        if (s.center) button('Visit ' + s.name, () => visit(places.find((p) => p.name === s.name) ?? s))
+        if (s.center || s.body)
+          button('Visit ' + s.name, () =>
+            visit(s.body ? s : (places.find((p) => p.name === s.name) ?? s)),
+          )
       })
       aside.scrollTop = aside.scrollHeight
     } catch {
@@ -294,7 +305,12 @@ function ask(initial = '') {
     e.preventDefault()
     run(box.value)
   }
-  for (const q of ['Why is Mars red?', 'Was there water?', 'How long is a day?']) button(q, () => run(q))
+  for (const q of world?.id === 'mars'
+    ? ['Why is Mars red?', 'Was there water?', 'How long is a day?']
+    : world
+      ? ['Tell me about ' + world.name, 'What explored ' + world.name + '?']
+      : ['Tell me about Jupiter', 'Does Titan have lakes?'])
+    button(q, () => run(q))
   if (initial) run(initial)
   else box.focus()
 }
@@ -367,21 +383,23 @@ id('all').onclick = () => {
 }
 id('saved').onclick = () => {
   panel('Your collection', 'Saved places')
-  if (saved.length) list(saved)
+  const all = [...saved, ...universe.saved().map((p) => ({ ...p, type: p.body }))]
+  if (all.length) list(all)
   else node('p', 'Visit a place and select Save place to keep it on this device.')
 }
-id('system').onclick = () => {
-  panel('Eight planets', 'Solar system')
-  node('p', 'Explore Mars here or open a NASA guide to another world.')
-  for (const w of worlds) {
-    node('h3', w.name + ' · ' + w.type)
-    node('p', w.text)
-    if (w.name === 'Mars') button('Explore Mars', home)
-    else link('Visit ' + w.name + ' at NASA', w.source)
-  }
-}
+const universe = worldsUI({ node, button, panel, link, close, home, notice, ask, visit })
+id('system').onclick = universe.system
 id('credits').onclick = () => {
   panel('Imagery & science', 'Map sources')
+  node(
+    'p',
+    'Solar textures by Solar System Scope (CC BY 4.0), NASA, JPL, USGS and Planetary Coverage. Maps are resized and shaded. Small irregular bodies use spherical projections. Cloud maps are illustrative.',
+  )
+  link('NASA Earthdata · GIBS', 'https://earthdata.nasa.gov/gibs')
+  link('NASA Image and Video Library', 'https://images.nasa.gov/')
+  link('Full image credits & licences', '/system/CREDITS.md')
+  link('Solar System Scope', 'https://www.solarsystemscope.com/textures/')
+  link('Creative Commons BY 4.0', 'https://creativecommons.org/licenses/by/4.0/')
   node(
     'p',
     'The globe uses colourized Viking MDIM 2.1 imagery with illustrative shading. Finer CTX and HiRISE photography uses a coarser Viking colour reference. Coverage and sharpness vary.',
@@ -413,10 +431,15 @@ query.onfocus = query.oninput = () => {
   results.replaceChildren()
   const q = query.value.trim().toLowerCase()
   const matches = q
-    ? [...places, ...regions, ...sites].filter((p) => p.name.toLowerCase().includes(q)).slice(0, 7)
-    : places
+    ? [
+        ...universe.find(q),
+        ...[...places, ...regions, ...sites].filter((p) => p.name.toLowerCase().includes(q)),
+      ].slice(0, 8)
+    : universe.current() === 'mars'
+      ? places
+      : universe.find('')
   list(matches, results)
-  if (!matches.length) node('p', 'No matches in the Mars catalogue.', results)
+  if (!matches.length) node('p', 'No matches. Open a world to search its local features.', results)
 }
 query.onkeydown = (e) => {
   if (e.key === 'Enter') results.querySelector('button')?.click()
@@ -468,6 +491,11 @@ fetch('/mars-gazetteer.json')
     if (document.activeElement === query) query.oninput()
   })
   .catch(() => notice('Full place search is unavailable. Featured destinations are ready.'))
+window.addEventListener('hashchange', () => {
+  if (!location.hash) home()
+  else universe.loadHash()
+})
+universe.loadHash()
 const parts = location.hash.slice(1).split(',').map(Number)
 if (
   parts.length === 3 &&

@@ -1,1 +1,1 @@
-{ "functions": { "api/tars.mjs": { "includeFiles": "public/mars-gazetteer.json" } } }
+{ "functions": { "api/tars.mjs": { "includeFiles": "public/{mars-gazetteer.json,system/*.json}" } } }

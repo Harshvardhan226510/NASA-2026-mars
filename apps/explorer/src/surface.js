@@ -11,8 +11,15 @@ import { marsSun, solarAt } from '../atlas/solar-geometry.js'
 
 const el = (id) => document.getElementById(id)
 const layers = [
-  { url: '/color-overview-{x}.jpg', size: 2048, max: 0, source: 'Viking overview', nativeMeters: 5210 },
-  { url: BASE_URL, size: 256, max: 7, source: 'Viking', nativeMeters: 232 },
+  {
+    url: '/color-overview-{x}.jpg',
+    size: 2048,
+    max: 0,
+    source: 'Viking overview',
+    nativeMeters: 5210,
+    colourReference: '/color-overview-{x}.jpg',
+  },
+  { url: BASE_URL, size: 256, max: 7, source: 'Viking', nativeMeters: 232, colourReference: BASE_URL },
   {
     url: CTX_URL,
     size: 512,
@@ -84,6 +91,26 @@ export function surface(pick, notice) {
             ' m/px'
           : '')
   }
+  const style = document.createElement('select')
+  style.id = 'mars-style'
+  style.setAttribute('aria-label', 'Mars imagery')
+  for (const [key, label] of [
+    ['auto', 'Detailed colour'],
+    ['grey', 'Grayscale'],
+    ['viking', 'Viking only'],
+  ])
+    style.add(new Option(label, key))
+  el('mapui').append(style)
+  function setStyle() {
+    for (const [i, layer] of flatLayers.entries()) {
+      const show = style.value !== 'viking' || i < 2
+      layer.setOpacity(show ? 1 : 0)
+      if (viewer && i < viewer.imageryLayers.length) viewer.imageryLayers.get(i).show = show
+    }
+    flat.style.filter = terrain.style.filter = style.value === 'grey' ? 'grayscale(1)' : ''
+    viewer?.scene.requestRender()
+  }
+  style.onchange = setStyle
   function init() {
     const crs = L.extend({}, L.CRS.EPSG4326, {
       distance: (a, b) => (L.CRS.Earth.distance(a, b) * R) / 6371000,

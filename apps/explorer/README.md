@@ -1,10 +1,10 @@
 # Pyxis Explorer
 
-This is the public Mars atlas. The mission website and desktop renderer remain separate. Explorer uses the same terrain, imagery, sky and tile handlers through a generated staging folder. Its initial globe uses Canvas 2D. Only the optional terrain view needs WebGL.
+This is the public Solar System atlas. Open `#system` for calculated orbital positions or `#saturn` to visit a world directly. The mission website and desktop renderer remain separate. Explorer uses the same terrain, imagery, sky and tile handlers through a generated staging folder. Its initial globe uses Canvas 2D. Only the optional terrain view needs WebGL.
 
 ## Local use
 
-From this directory run `npm ci`, then `npm run dev`. Use `npm test` for the projection, imagery, traverse and TARS checks. Run `npm run build` for the Vite client. The production app also requires the two functions in `api/`.
+From this directory run `npm ci`, then `npm run dev`. Use `npm test` for the projection, imagery, traverse and TARS checks. Run `npm run build` for the Vite client. The production app also requires the three functions in `api/`.
 
 ## Data
 
@@ -12,9 +12,15 @@ From this directory run `npm ci`, then `npm run dev`. Use `npm test` for the pro
 
 The overview is colourized Viking imagery. CTX and regional HiRISE have partial coverage and use Viking tint. Earth comparison and Mars through time are available under See all. Historical entries use present-day photography. The recorded rover traverse is a snapshot. The sky is illustrative, with the Sun positioned by the shared Mars24 calculations.
 
+## Solar System
+
+The 33 destinations in `lib/system.js` include interactive globes and five reference images. Surface coverage varies. Photographs, cloud visualizations and geographic mosaics have different uses. The Earth date selector uses NASA GIBS. The optional 3D terrain renderer and rover track are specific to Mars.
+
+`stage-system.mjs` checks the local `data/system` directory against `system-assets.json` and stages it into `public/system`. Standalone builds retrieve the same asset revision from GitHub. See [map credits](data/system/CREDITS.md). NASA Trek products are keyed in `lib/products.js`. GET `/api/world?id=moon&z=3&x=8&y=4` returns a geographic image tile. The origin is fixed and the level and tile bounds are checked per product.
+
 ## TARS
 
-POST JSON to `/api/tars` with a `question` string of at most 420 characters. The guide ranks a small curated collection of NASA passages and retrieves named locations from the USGS catalogue. With a server-side `GROQ_API_KEY` it uses Groq chat completions. Set `GROQ_MODEL` to override the default. Never expose a key through Vite. Redeploy after changing environment variables. Without a key, on model failure or when citations are missing, the route returns archive mode. Citation numbers are range checked and each source links to its publisher. The small per-instance throttle is best effort. Configure a project-wide spending limit before promoting a paid model widely.
+POST JSON to `/api/tars` with an optional lowercase `body` identifier and a `question` string of at most 420 characters. The guide ranks a small curated collection of NASA passages and retrieves named locations from the USGS catalogue. With a server-side `GROQ_API_KEY` it uses Groq chat completions. Set `GROQ_MODEL` to override the default. Never expose a key through Vite. Redeploy after changing environment variables. Without a key, on model failure or when citations are missing, the route returns archive mode. Citation numbers are range checked and each source links to its publisher. The small per-instance throttle is best effort. Configure a project-wide spending limit before promoting a paid model widely.
 
 ## Deployment
 

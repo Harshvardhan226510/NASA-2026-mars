@@ -25,6 +25,7 @@ if (local) {
 const names = [
   'color-overview-0.jpg',
   'color-overview-1.jpg',
+  'globe-optical-tone.json',
   'globe-overview-0.jpg',
   'globe-overview-1.jpg',
   'mola-topography.dat',
@@ -78,3 +79,4 @@ await Promise.all(
 const dir = 'node_modules/cesium/Build/Cesium/'
 for (const item of ['Cesium.js', 'Workers', 'ThirdParty', 'Widgets', 'Assets'])
   cpSync(dir + item, 'public/cesium/' + item, { recursive: true })
+await import('./stage-system.mjs')

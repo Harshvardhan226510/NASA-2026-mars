@@ -7,7 +7,7 @@
     <title>Pyxis Explorer • Mars</title>
     <meta
       name="description"
-      content="Turn a globe of Mars, follow Perseverance, and explore canyons, craters and volcanoes through real orbital imagery."
+      content="Travel through the solar system. Spin planetary globes, explore NASA imagery, compare worlds and follow Mars rovers."
     />
     <script>
       window.CESIUM_BASE_URL = '/cesium/'
@@ -39,15 +39,17 @@
           id="query"
           autocomplete="off"
           placeholder="Search Mars"
-          aria-label="Search Mars"
+          aria-label="Search worlds and places"
         /><kbd>/</kbd>
         <div id="results" hidden></div>
       </div>
       <nav>
-        <button id="system" title="Solar system">
+        <button id="system" aria-label="Solar system" title="Solar system">
           <i data-lucide="orbit"></i><span>Solar system</span></button
         ><button id="saved" title="Saved places"><i data-lucide="bookmark"></i></button
-        ><button id="ask"><i data-lucide="sparkles"></i><span>Ask TARS</span></button>
+        ><button id="ask" aria-label="Ask TARS">
+          <i data-lucide="sparkles"></i><span>Ask TARS</span>
+        </button>
       </nav>
     </header>
     <main id="landing">
