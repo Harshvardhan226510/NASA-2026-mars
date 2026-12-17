@@ -317,8 +317,11 @@ export function surface(pick, notice, { close, sites, choose }) {
       const [x, y] = focus
       viewer.camera.setView({ destination: C.Cartesian3.fromDegrees(x, y, altitude) })
       viewer.screenSpaceEventHandler.setInputAction(({ position }) => {
-        const v = viewer.scene.globe.pick(viewer.camera.getPickRay(position), viewer.scene)
+        // The first terrain tiles can arrive after the canvas becomes interactive.
+        const hit = viewer.scene.globe.pick(viewer.camera.getPickRay(position), viewer.scene)
+        const v = hit ?? viewer.camera.pickEllipsoid(position, ellipsoid)
         if (!v) return
+        if (!hit) notice('Terrain loading · approximate point on the Mars reference sphere')
         const p = ellipsoid.cartesianToCartographic(v)
         const lng = C.Math.toDegrees(p.longitude),
           lat = C.Math.toDegrees(p.latitude)
