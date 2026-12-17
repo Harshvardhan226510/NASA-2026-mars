@@ -15,7 +15,15 @@ if (local) {
     writeFileSync('atlas/' + name, code)
     for (const [, dep] of code.matchAll(/['"]\.\/([\w-]+\.js)['"]/g)) stage(dep)
   }
-  for (const module of ['planet', 'context-imagery', 'graphics-startup', 'ground-sky', 'globe-loading'])
+  for (const module of [
+    'planet',
+    'context-imagery',
+    'graphics-startup',
+    'ground-sky',
+    'globe-loading',
+    'equipment-icons',
+    'spacecraft-model',
+  ])
     stage(module + '.js')
   writeFileSync(
     'atlas/planet-api.mjs',
@@ -30,7 +38,20 @@ const names = [
   'globe-overview-1.jpg',
   'mola-topography.dat',
   'mars-gazetteer.json',
-  'spacecraft/tracks/perseverance.json',
+  ...['perseverance', 'curiosity', 'opportunity', 'spirit', 'ingenuity'].map(
+    (name) => 'spacecraft/tracks/' + name + '.json',
+  ),
+  ...[
+    'crew_hab',
+    'crew_rover',
+    'comms_mast',
+    'solar_array',
+    'seis_station',
+    'weather_station',
+    'greenhouse_dome',
+    'isru_plant',
+    'nuclear_reactor',
+  ].map((name) => 'equipment/models/' + name + '.glb'),
   'eva-evidence/three-forks.webp',
   'eva-evidence/gale-boxwork.webp',
   'eva-evidence/cheyava-falls.webp',

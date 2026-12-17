@@ -426,6 +426,11 @@ id('start').onclick = () => {
   close()
   openMap([-86, 0], 2, false)
 }
+id('play-now').onclick = () => {
+  close()
+  openMap([-58.5877, -14.0059], 5, false)
+  document.querySelector('#mapui .play-launch').click()
+}
 id('tour').onclick = () => visit(places[0], 0)
 query.onfocus = query.oninput = () => {
   results.hidden = false

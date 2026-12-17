@@ -106,8 +106,7 @@ export function screen(map) {
   }
   const C = window.Cesium,
     ellipsoid = v.scene.globe.ellipsoid
-  const eye = v.camera.positionWC,
-    r = ellipsoid.maximumRadius
+  const eye = v.camera.positionWC
   return {
     w,
     h,
@@ -115,7 +114,7 @@ export function screen(map) {
       const p = C.Cartographic.fromDegrees(lon, lat)
       if (terrain) p.height = v.scene.globe.getHeight(p) ?? 0
       const pos = ellipsoid.cartographicToCartesian(p)
-      if (C.Cartesian3.dot(eye, pos) < r * r) return
+      if (C.Cartesian3.dot(eye, pos) < C.Cartesian3.dot(pos, pos)) return
       return v.scene.cartesianToCanvasCoordinates(pos)
     },
     location(x, y) {

@@ -2,6 +2,12 @@
 
 This is the public Solar System atlas. Open `#system` for calculated orbital positions or `#saturn` to visit a world directly. The mission website and desktop renderer remain separate. Explorer uses the same terrain, imagery, sky and tile handlers through a generated staging folder. Its initial globe uses Canvas 2D. Only the optional terrain view needs WebGL.
 
+## Playground
+
+Choose **Play** on a surface map. In **Build a base**, try **Starter base** and switch to 3D to see the enlarged Pyxis models. Use **Rover run** to draw a course and play it back at different speeds. Bases and courses are saved per world in this browser. These are creative scenarios without terrain or mission safety checks.
+
+On Mars, **Mission replay** plays back five archived tracks by distance. It skips gaps between recorded segments. **Quake lab** compares two assumed wave speeds. **Radio reach** uses the geometric horizon on a smooth sphere. **Sundial** uses a separate experiment clock. The place and crater challenges depend on each world's available catalogues.
+
 ## Local use
 
 From this directory run `npm ci`, then `npm run dev`. Use `npm test` for the projection, imagery, traverse and TARS checks. Run `npm run build` for the Vite client. The production app also requires the three functions in `api/`.

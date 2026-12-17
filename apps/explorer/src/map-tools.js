@@ -1,3 +1,4 @@
+import { playground } from './playground.js'
 import { science } from './science.js'
 import { vectorCanvas } from './projection.js'
 import { drawGlobeTools, globeTarget, attach } from './globe-tools.js'
@@ -151,13 +152,19 @@ export function mapTools({
   trigger.textContent = 'Map tools'
   trigger.setAttribute('aria-expanded', 'false')
   trigger.setAttribute('aria-label', 'Map tools · Measure and layers')
-  bar.append(trigger)
+  const launcher = document.createElement('button')
+  launcher.className = 'play-launch'
+  launcher.innerHTML =
+    '<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M5 3L21 12 5 21Z" fill="currentColor"/></svg>Play'
+  launcher.ariaLabel = 'Open playground'
+  bar.append(trigger, launcher)
   const challengeWorld = id !== 'earth'
   box.className = 'map-lab'
   box.hidden = true
   box.ariaLabel = 'Map tools'
   box.innerHTML = `
-    <div class="lab-row"><button data-tab="measure">Measure</button><button data-tab="layers">Layers</button><button data-hide aria-label="Close map tools">×</button></div>
+    <div class="lab-row"><button data-tab="measure">Measure</button><button data-tab="layers">Layers</button><button data-tab="play">Play</button><button data-hide aria-label="Close map tools">×</button></div>
+    <div data-play hidden></div>
     <div data-measure>
       <div class="lab-row"><button data-kind="distance">Distance</button><button data-kind="area">Area</button><button data-unit aria-label="Switch units">km</button></div>
       <div data-game hidden class="lab-row"><button data-next>Crater challenge</button><button data-exit>Exit</button></div>
@@ -235,19 +242,38 @@ export function mapTools({
     (ctx, view) => {
       if (map.viewer && enabled)
         drawGlobeTools(ctx, view, map, {
-          points,
+          points: playing() ? [] : points,
           mode,
           radius,
           grid: lines.checked,
-          labels: labels.checked,
+          labels: !playing() && labels.checked,
           sites,
-          crater,
+          crater: playing() ? null : crater,
           footprints: find('footprints')?.checked,
         })
     },
     signal,
   )
   layers.addEventListener('change', redraw)
+  const games = playground({
+    map,
+    host,
+    root: find('play'),
+    id,
+    radius,
+    sites,
+    notify,
+    signal,
+    challenge: {
+      available: () => craters().length > 0,
+      start: () => {
+        tab = 'measure'
+        mode = 'distance'
+        next()
+      },
+    },
+  })
+  const playing = () => enabled && !box.hidden && tab === 'play'
   const active = () => enabled && !box.hidden && tab === 'measure' && !done
   function refresh() {
     guides.clearLayers()
@@ -266,12 +292,12 @@ export function mapTools({
       return
     }
     if (lines.checked) grid(map, guides)
-    if (labels.checked) names(map, guides, sites(), choose, active(), points)
+    if (labels.checked && !playing()) names(map, guides, sites(), choose, active(), points)
   }
   labels.onchange = lines.onchange = refresh
   function paint() {
     drawing.clearLayers()
-    if (!points.length || !enabled || map.viewer) return
+    if (!points.length || !enabled || map.viewer || playing()) return
     const stat = measure(points, radius, mode === 'area')
     const coords = pathSamples(points, stat.legs)
     const dx = nearest(points[0][1], map.getCenter().lng) - points[0][1]
@@ -322,7 +348,10 @@ export function mapTools({
     for (const b of box.querySelectorAll('[data-kind]'))
       b.setAttribute('aria-pressed', String(mode === b.dataset.kind))
     layers.hidden = tab !== 'layers'
-    find('measure').hidden = !layers.hidden
+    find('measure').hidden = tab !== 'measure'
+    find('play').hidden = tab !== 'play'
+    games.show(playing())
+    launcher.setAttribute('aria-expanded', String(playing()))
     find('unit').textContent = imperial ? 'mi' : 'km'
     find('game').hidden = area || !craters().length || (!crater && !!count)
     find('next').textContent = crater ? 'Next crater' : 'Crater challenge'
@@ -334,7 +363,7 @@ export function mapTools({
     result.replaceChildren()
     refresh()
     paint()
-    if (box.hidden || tab === 'layers') return
+    if (box.hidden || tab !== 'measure') return
     if (crater) {
       const title = document.createElement('b')
       title.textContent = crater.name + ' crater'
@@ -413,9 +442,18 @@ export function mapTools({
     render()
   }
   trigger.onclick = () => {
-    if (!box.hidden) return hide()
+    if (!box.hidden && tab !== 'play') return hide()
+    if (tab === 'play') tab = 'measure'
     close()
     box.hidden = false
+    render()
+  }
+  launcher.onclick = () => {
+    if (playing()) return hide()
+    close()
+    box.hidden = false
+    tab = 'play'
+    box.scrollTop = 0
     render()
   }
   find('hide').onclick = hide
@@ -426,6 +464,7 @@ export function mapTools({
   for (const b of box.querySelectorAll('[data-tab]'))
     b.onclick = () => {
       tab = b.dataset.tab
+      box.scrollTop = 0
       render()
     }
   for (const b of box.querySelectorAll('[data-kind]'))
@@ -466,11 +505,12 @@ export function mapTools({
         map.fire('labvisibility')
       }
       enabled = on
-      trigger.hidden = !on
+      trigger.hidden = launcher.hidden = !on
       if (!on) hide()
       else render()
     },
     pick({ lat, lng }) {
+      if (playing()) return games.pick({ lat, lng })
       if (!active()) return !!(crater && tab === 'measure' && !box.hidden)
       const p = [lat, nearest(lng, points.at(-1)?.[1] ?? lng)]
       if (points.length) {
